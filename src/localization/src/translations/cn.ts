@@ -128,7 +128,41 @@ export default {
     layerUpdateError: '图层更新时发生错误：{errorMessage}。请确保输入数据的格式有效。',
     interaction: '交互',
     heatmap: 'Heatmap',
-    aggregation: 'Aggregation'
+    aggregation: 'Aggregation',
+    anomaly: {
+      title: '异常检测预览',
+      enablePreview: '启用异常预览',
+      invalidCoordinate: '无效坐标',
+      timeOutOfOrder: '时间乱序',
+      brokenTrajectory: '断裂轨迹',
+      denseCluster: '过密聚集',
+      missingFieldMapping: '字段映射缺失',
+      severity: {
+        low: '低',
+        medium: '中',
+        high: '高',
+        critical: '严重'
+      },
+      filterByType: '按类型筛选',
+      filter: {
+        all: '全部'
+      },
+      moreAnomalies: '还有 {count} 个异常...',
+      denseClusters: '过密聚集区域',
+      missingFields: '缺失字段',
+      clusterInfo: '{pointCount} 个点在 ({lng}, {lat})',
+      dismiss: '忽略',
+      confirm: '确认并继续',
+      stats: {
+        totalFeatures: '总要素数',
+        totalPoints: '总点数',
+        invalidCoordinates: '无效坐标',
+        timeOutOfOrder: '时间问题',
+        brokenTrajectories: '断裂轨迹',
+        denseClusters: '过密聚集',
+        missingFields: '缺失字段'
+      }
+    }
   },
   layerVisConfigs: {
     angle: '角度',

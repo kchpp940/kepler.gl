@@ -1754,3 +1754,9 @@ export const getLoaderOptions = () => {
     }
   };
 };
+
+export const ANOMALY_TYPES = {
+  INVALID_COORDINATE: 'invalid_coordinate' as const,
+  TIME_OUT_OF_ORDER: 'time_out_of_order' as const,
+  BROKEN_TRAJECTORY: 'broken_trajectory' as const
+};

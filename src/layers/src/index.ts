@@ -36,6 +36,22 @@ export {
   parseTripGeoJsonTimestamp,
   getAnimationDomainFromTimestamps
 } from './trip-layer/trip-utils';
+
+export {
+  ANOMALY_TYPES,
+  DENSITY_CONFIG,
+  isValidCoordinate,
+  detectAnomalies,
+  getDefaultAnomalyConfig
+} from './trip-layer/anomaly-detector';
+
+export type {
+  AnomalyType,
+  TrajectoryAnomaly,
+  AnomalyPreviewResult,
+  AnomalyPreviewConfig,
+  DetectAnomaliesOptions
+} from './trip-layer/anomaly-detector';
 import {default as S2GeometryLayer} from './s2-geometry-layer/s2-geometry-layer';
 export {defaultElevation as s2DefaultElevation} from './s2-geometry-layer/s2-geometry-layer';
 import {default as FlowLayer} from './flow-layer/flow-layer';

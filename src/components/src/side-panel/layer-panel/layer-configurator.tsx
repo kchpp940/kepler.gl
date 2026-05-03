@@ -7,7 +7,7 @@ import React, {Component, Fragment} from 'react';
 import styled from 'styled-components';
 
 import ItemSelector from '../../common/item-selector/item-selector';
-import {Input, PanelLabel, SidePanelSection} from '../../common/styled-components';
+import {Input, PanelLabel, SidePanelSection, Button, Switch} from '../../common/styled-components';
 
 import SourceDataSelectorFactory from '../common/source-data-selector';
 import AggrScaleSelectorFactory from './aggr-scale-selector';
@@ -32,6 +32,7 @@ import VectorTileLayerConfiguratorFactory from './vector-tile-layer-configurator
 import {ActionHandler, toggleModal} from '@kepler.gl/actions';
 import {AGGREGATION_TYPE_OPTIONS, LAYER_TYPES} from '@kepler.gl/constants';
 import {AggregationLayer, Layer, LayerBaseConfig, VisualChannel} from '@kepler.gl/layers';
+import {AnomalyPreviewConfig, AnomalyPreviewResult} from '@kepler.gl/layers';
 
 import {matchDatasetType, Datasets} from '@kepler.gl/table';
 import {ColorUI, LayerVisConfig, NestedPartial} from '@kepler.gl/types';
@@ -42,6 +43,53 @@ const FLOW_RENDERING_MODE_LABELS: Record<string, string> = {
   curved: 'Curved',
   'animated-straight': 'Animated'
 };
+
+const AnomalyPreviewSection = styled.div`
+  background: ${props => props.theme.panelBackground};
+  border-radius: 4px;
+  padding: 12px;
+  margin: 8px 0;
+  border: 1px solid ${props => props.theme.borderColor};
+`;
+
+const AnomalyPreviewHeader = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+`;
+
+const AnomalyPreviewTitle = styled.div`
+  font-size: 12px;
+  font-weight: 500;
+  color: ${props => props.theme.titleColor};
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+
+const AnomalyWarningBadge = styled.span`
+  background: #ff9800;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+`;
+
+const AnomalyToggleRow = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed ${props => props.theme.borderColor};
+`;
+
+const AnomalyToggleLabel = styled.span`
+  font-size: 11px;
+  color: ${props => props.theme.subtextColor};
+`;
 
 type LayerConfiguratorProps = {
   layer: Layer;
@@ -757,7 +805,189 @@ export default function LayerConfiguratorFactory(
               <VisConfigSwitch {...layer.visConfigSettings.fadeTrail} {...visConfiguratorProps} />
             </ConfigGroupCollapsibleContent>
           </LayerConfigGroup>
+
+          {/* Trajectory Anomaly Preview */}
+          {this._renderAnomalyPreview(layer, layerConfiguratorProps.onChange)}
         </StyledLayerVisualConfigurator>
+      );
+    }
+
+    _renderAnomalyPreview(
+      layer: Layer,
+      updateLayerConfig: (newConfig: Partial<LayerBaseConfig>) => void
+    ) {
+      const anomalyPreview = layer.meta?.anomalyPreview as AnomalyPreviewResult | undefined;
+      const anomalyConfig = layer.config?.anomalyConfig as AnomalyPreviewConfig | undefined;
+
+      const enabled = anomalyConfig?.enabled ?? true;
+      const confirmed = anomalyConfig?.confirmed ?? false;
+
+      const handleToggle = () => {
+        updateLayerConfig({
+          anomalyConfig: {...anomalyConfig, enabled: !enabled, confirmed: false}
+        } as Partial<LayerBaseConfig>);
+      };
+
+      const handleConfirm = () => {
+        updateLayerConfig({
+          anomalyConfig: {...anomalyConfig, confirmed: true}
+        } as Partial<LayerBaseConfig>);
+      };
+
+      if (!enabled) {
+        return (
+          <AnomalyPreviewSection>
+            <AnomalyToggleRow>
+              <AnomalyToggleLabel>
+                <FormattedMessage id="layer.anomalyPreview.enable" defaultMessage="Anomaly Preview" />
+              </AnomalyToggleLabel>
+              <Switch checked={false} onChange={handleToggle} secondary />
+            </AnomalyToggleRow>
+          </AnomalyPreviewSection>
+        );
+      }
+
+      const hasAnomalies = anomalyPreview?.hasAnomalies ?? false;
+      const stats = anomalyPreview?.stats;
+      const anomalies = anomalyPreview?.anomalies ?? [];
+
+      if (!hasAnomalies || confirmed) {
+        return (
+          <AnomalyPreviewSection>
+            <AnomalyPreviewHeader>
+              <AnomalyPreviewTitle>
+                <FormattedMessage id="layer.anomalyPreview.title" defaultMessage="Trajectory Anomaly Preview" />
+                <span style={{color: '#4caf50', fontSize: '10px'}}>
+                  {confirmed ? '(Confirmed)' : '(No issues detected)'}
+                </span>
+              </AnomalyPreviewTitle>
+            </AnomalyPreviewHeader>
+            <AnomalyToggleRow>
+              <AnomalyToggleLabel>
+                <FormattedMessage id="layer.anomalyPreview.enable" defaultMessage="Enable Preview" />
+              </AnomalyToggleLabel>
+              <Switch checked={enabled} onChange={handleToggle} secondary />
+            </AnomalyToggleRow>
+          </AnomalyPreviewSection>
+        );
+      }
+
+      return (
+        <AnomalyPreviewSection>
+          <AnomalyPreviewHeader>
+            <AnomalyPreviewTitle>
+              <FormattedMessage id="layer.anomalyPreview.title" defaultMessage="Trajectory Anomaly Preview" />
+              <AnomalyWarningBadge>{anomalies.length} issues</AnomalyWarningBadge>
+            </AnomalyPreviewTitle>
+          </AnomalyPreviewHeader>
+
+          <div style={{display: 'flex', gap: '12px', fontSize: '11px', margin: '8px 0'}}>
+            {stats?.invalidCoordinates ? (
+              <div style={{display: 'flex', alignItems: 'center', gap: '4px'}}>
+                <span style={{fontWeight: 600, color: '#ff9800'}}>{stats.invalidCoordinates}</span>
+                <FormattedMessage id="layer.anomalyPreview.invalidCoordinates" defaultMessage="invalid coords" />
+              </div>
+            ) : null}
+            {stats?.timeOutOfOrder ? (
+              <div style={{display: 'flex', alignItems: 'center', gap: '4px'}}>
+                <span style={{fontWeight: 600, color: '#ff9800'}}>{stats.timeOutOfOrder}</span>
+                <FormattedMessage id="layer.anomalyPreview.timeOutOfOrder" defaultMessage="time order" />
+              </div>
+            ) : null}
+            {stats?.brokenTrajectories ? (
+              <div style={{display: 'flex', alignItems: 'center', gap: '4px'}}>
+                <span style={{fontWeight: 600, color: '#ff9800'}}>{stats.brokenTrajectories}</span>
+                <FormattedMessage id="layer.anomalyPreview.brokenTrajectories" defaultMessage="broken" />
+              </div>
+            ) : null}
+            {stats?.denseClusters ? (
+              <div style={{display: 'flex', alignItems: 'center', gap: '4px'}}>
+                <span style={{fontWeight: 600, color: '#ff9800'}}>{stats.denseClusters}</span>
+                <FormattedMessage id="layer.anomalyPreview.denseClusters" defaultMessage="dense" />
+              </div>
+            ) : null}
+            {stats?.missingFields ? (
+              <div style={{display: 'flex', alignItems: 'center', gap: '4px'}}>
+                <span style={{fontWeight: 600, color: '#ff9800'}}>{stats.missingFields}</span>
+                <FormattedMessage id="layer.anomalyPreview.missingFields" defaultMessage="missing fields" />
+              </div>
+            ) : null}
+          </div>
+
+          {anomalies.length > 0 && (
+            <div
+              style={{
+                maxHeight: '120px',
+                overflowY: 'auto',
+                margin: '8px 0',
+                padding: '4px',
+                background: 'rgba(0, 0, 0, 0.03)',
+                borderRadius: '4px'
+              }}
+            >
+              {anomalies.slice(0, 5).map((a, i) => (
+                <div
+                  key={i}
+                  style={{
+                    fontSize: '10px',
+                    padding: '6px 8px',
+                    margin: '2px 0',
+                    borderRadius: '3px',
+                    background:
+                      a.type === 'invalid_coordinate' ? '#fff3e0' : 'transparent',
+                    color: 'inherit',
+                    cursor: 'pointer'
+                  }}
+                  onClick={() => {
+                    console.log('Jump to anomaly:', {
+                      layerId: layer.id,
+                      featureIndex: a.featureIndex,
+                      pointIndex: a.pointIndex
+                    });
+                  }}
+                >
+                  <span style={{fontWeight: 600}}>[{a.type}]</span> {a.message}
+                </div>
+              ))}
+              {anomalies.length > 5 && (
+                <div style={{fontStyle: 'italic', color: '#888', fontSize: '10px', padding: '4px 8px'}}>
+                  + {anomalies.length - 5} more anomalies...
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={{display: 'flex', gap: '8px', marginTop: '12px'}}>
+            <Button
+              className="secondary"
+              onClick={handleConfirm}
+              style={{
+                flex: 1,
+                fontSize: '11px',
+                padding: '6px 12px',
+                minHeight: '28px',
+                background: 'inherit',
+                border: '1px solid #ddd'
+              }}
+            >
+              <FormattedMessage id="layer.anomalyPreview.dismiss" defaultMessage="Dismiss" />
+            </Button>
+            <Button
+              className="primary"
+              onClick={handleConfirm}
+              style={{flex: 1, fontSize: '11px', padding: '6px 12px', minHeight: '28px'}}
+            >
+              <FormattedMessage id="layer.anomalyPreview.confirm" defaultMessage="Confirm & Continue" />
+            </Button>
+          </div>
+
+          <AnomalyToggleRow>
+            <AnomalyToggleLabel>
+              <FormattedMessage id="layer.anomalyPreview.enable" defaultMessage="Enable Preview" />
+            </AnomalyToggleLabel>
+            <Switch checked={enabled} onChange={handleToggle} secondary />
+          </AnomalyToggleRow>
+        </AnomalyPreviewSection>
       );
     }
 

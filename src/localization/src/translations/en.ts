@@ -129,7 +129,41 @@ export default {
       'An error occurred during layer update: {errorMessage}. Make sure the format of the input data is valid.',
     interaction: 'Interaction',
     heatmap: 'Heatmap',
-    aggregation: 'Aggregation'
+    aggregation: 'Aggregation',
+    anomaly: {
+      title: 'Anomaly Detection Preview',
+      enablePreview: 'Enable Anomaly Preview',
+      invalidCoordinate: 'Invalid Coordinates',
+      timeOutOfOrder: 'Time Out of Order',
+      brokenTrajectory: 'Broken Trajectories',
+      denseCluster: 'Dense Clusters',
+      missingFieldMapping: 'Missing Field Mapping',
+      severity: {
+        low: 'Low',
+        medium: 'Medium',
+        high: 'High',
+        critical: 'Critical'
+      },
+      filterByType: 'Filter by Type',
+      filter: {
+        all: 'All'
+      },
+      moreAnomalies: '{count} more anomalies...',
+      denseClusters: 'Dense Clusters',
+      missingFields: 'Missing Fields',
+      clusterInfo: '{pointCount} points at ({lng}, {lat})',
+      dismiss: 'Dismiss',
+      confirm: 'Confirm & Continue',
+      stats: {
+        totalFeatures: 'Total Features',
+        totalPoints: 'Total Points',
+        invalidCoordinates: 'Invalid Coords',
+        timeOutOfOrder: 'Time Issues',
+        brokenTrajectories: 'Broken Trajs',
+        denseClusters: 'Dense Clusters',
+        missingFields: 'Missing Fields'
+      }
+    }
   },
   layerVisConfigs: {
     angle: 'Angle',
