@@ -25,7 +25,7 @@ import {
   valueFilterDomain0,
   animationConfig
 } from 'test/helpers/layer-utils';
-import {TripLayerMeta, dataToFeature, dataToTimeStamp} from 'test/fixtures/trip-geojson';
+import {TripLayerMeta, dataToFeature, dataToTimeStamp, timeStampDomain} from 'test/fixtures/trip-geojson';
 
 test('#TripLayer -> constructor', t => {
   const TEST_CASES = {
@@ -487,6 +487,166 @@ test('#TripLayer -> parseTripGeoJsonTimestamp equivalence', t => {
     result2.dataToTimeStamp,
     'dataToTimeStamp should match between the two approaches'
   );
+
+  t.end();
+});
+
+test('#TripLayer -> 关键契约：animation.domain 在 updateLayerMeta 后被正确设置', t => {
+  const filteredIndex = [0, 1, 2, 3, 4];
+  const layer = {
+    type: 'trip',
+    id: 'test_trip_animation_domain',
+    config: {
+      color: [1, 2, 3],
+      dataId,
+      label: 'animation domain test',
+      columns: {
+        geojson: '_geojson'
+      }
+    }
+  };
+
+  const datasets = {
+    [dataId]: cloneDeep(prepareTripGeoDataset)
+  };
+
+  const tripLayer = new TripLayer(layer.config);
+
+  t.deepEqual(
+    tripLayer.config.animation,
+    {enabled: true, domain: null},
+    '初始动画配置应为 {enabled: true, domain: null}'
+  );
+
+  tripLayer.setInitialLayerConfig(datasets[dataId]);
+
+  t.deepEqual(
+    tripLayer.config.animation.domain,
+    timeStampDomain,
+    'updateLayerMeta 后 animation.domain 应设置为正确的时间域'
+  );
+
+  t.equal(
+    tripLayer.config.animation.enabled,
+    true,
+    'animation.enabled 应保持为 true'
+  );
+
+  t.deepEqual(
+    tripLayer.animationDomain,
+    timeStampDomain,
+    'animationDomain getter 应返回 config.animation.domain'
+  );
+
+  t.end();
+});
+
+test('#TripLayer -> 关键契约：renderLayer 时间有效性检查', t => {
+  const filteredIndex = [0, 1, 2];
+  const layer = {
+    type: 'trip',
+    id: 'test_trip_render_time',
+    config: {
+      color: [1, 2, 3],
+      dataId,
+      label: 'render time test',
+      columns: {
+        geojson: '_geojson'
+      }
+    }
+  };
+
+  const datasets = {
+    [dataId]: copyTableAndUpdate(prepareTripGeoDataset, {filteredIndex})
+  };
+
+  const tripLayer = new TripLayer(layer.config);
+  tripLayer.setInitialLayerConfig(datasets[dataId]);
+  const layerData = tripLayer.formatLayerData(datasets);
+
+  const validAnimationConfig = {
+    domain: timeStampDomain,
+    currentTime: timeStampDomain[0],
+    speed: 1,
+    isAnimating: false,
+    timeSteps: null,
+    timeFormat: null,
+    timezone: null,
+    defaultTimeFormat: 'L LTS',
+    duration: null
+  };
+
+  const renderArgs = {
+    data: layerData,
+    idx: 0,
+    layerInteraction: {},
+    mapState: {width: 800, height: 600},
+    gpuFilter: {filterValueAccessor: () => () => [0], filterValueUpdateTriggers: {}},
+    interactionConfig: {},
+    visible: true,
+    layerCallbacks: {}
+  };
+
+  const validResult = tripLayer.renderLayer({
+    ...renderArgs,
+    animationConfig: validAnimationConfig
+  });
+  t.ok(Array.isArray(validResult) && validResult.length > 0, '时间有效时应返回 deck 图层');
+
+  const noDomainResult = tripLayer.renderLayer({
+    ...renderArgs,
+    animationConfig: {...validAnimationConfig, domain: null}
+  });
+  t.deepEqual(noDomainResult, [], 'domain 为 null 时应返回空数组');
+
+  const invalidDomainResult = tripLayer.renderLayer({
+    ...renderArgs,
+    animationConfig: {...validAnimationConfig, domain: [NaN, 100]}
+  });
+  t.deepEqual(invalidDomainResult, [], 'domain 包含 NaN 时应返回空数组');
+
+  const noCurrentTimeResult = tripLayer.renderLayer({
+    ...renderArgs,
+    animationConfig: {...validAnimationConfig, currentTime: null}
+  });
+  t.deepEqual(noCurrentTimeResult, [], 'currentTime 为 null 时应返回空数组');
+
+  const nanCurrentTimeResult = tripLayer.renderLayer({
+    ...renderArgs,
+    animationConfig: {...validAnimationConfig, currentTime: NaN}
+  });
+  t.deepEqual(nanCurrentTimeResult, [], 'currentTime 为 NaN 时应返回空数组');
+
+  const noAnimationConfigResult = tripLayer.renderLayer({
+    ...renderArgs,
+    animationConfig: undefined
+  });
+  t.deepEqual(noAnimationConfigResult, [], 'animationConfig 为 undefined 时应返回空数组');
+
+  t.end();
+});
+
+test('#TripLayer -> 关键契约：两种列模式 COLUMN_MODE_GEOJSON 和 COLUMN_MODE_TABLE', t => {
+  t.equal(TripLayer.type, 'trip', 'TripLayer.type 应为 "trip"');
+
+  const tripLayer = new TripLayer({
+    dataId: 'test',
+    label: 'test'
+  });
+
+  const supportedModes = tripLayer.supportedColumnModes;
+  t.equal(supportedModes.length, 2, '应支持两种列模式');
+
+  const geojsonMode = supportedModes.find(m => m.key === 'geojson');
+  t.ok(geojsonMode, '应包含 COLUMN_MODE_GEOJSON');
+  t.deepEqual(geojsonMode.requiredColumns, ['geojson'], 'GEOJSON 模式需要 geojson 列');
+
+  const tableMode = supportedModes.find(m => m.key === 'table');
+  t.ok(tableMode, '应包含 COLUMN_MODE_TABLE');
+  t.deepEqual(tableMode.requiredColumns, ['id', 'lat', 'lng', 'timestamp'], 'TABLE 模式需要 id/lat/lng/timestamp 列');
+  t.deepEqual(tableMode.optionalColumns, ['altitude'], 'TABLE 模式可选 altitude 列');
+
+  t.equal(tripLayer.config.columnMode, 'geojson', '默认列模式应为 geojson');
 
   t.end();
 });

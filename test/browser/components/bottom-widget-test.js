@@ -190,6 +190,56 @@ test('Components -> BottomWidget -> AnimationControl display conditions', t => {
     t1.end();
   });
 
+  t.test('-> 关键契约：should NOT show AnimationControl when animationConfig.currentTime is NaN', t1 => {
+    const props = {
+      ...defaultProps,
+      layers: [
+        {
+          id: 'trip-1',
+          config: animatableLayerConfig
+        }
+      ],
+      animationConfig: {
+        ...validAnimationConfig,
+        currentTime: NaN
+      }
+    };
+
+    const wrapper = mountWithTheme(
+      <IntlWrapper>
+        <BottomWidget {...props} />
+      </IntlWrapper>
+    );
+
+    t1.equal(wrapper.find(AnimationControl).length, 0, 'should not render AnimationControl when currentTime is NaN');
+    t1.end();
+  });
+
+  t.test('-> 关键契约：should NOT show AnimationControl when animationConfig.domain contains NaN', t1 => {
+    const props = {
+      ...defaultProps,
+      layers: [
+        {
+          id: 'trip-1',
+          config: animatableLayerConfig
+        }
+      ],
+      animationConfig: {
+        ...validAnimationConfig,
+        domain: [NaN, 2000]
+      }
+    };
+
+    const wrapper = mountWithTheme(
+      <IntlWrapper>
+        <BottomWidget {...props} />
+      </IntlWrapper>
+    );
+
+    t1.equal(wrapper.find(AnimationControl).length, 0, 'should not render AnimationControl when domain contains NaN');
+    t1.end();
+  });
+
   t.test('-> should NOT show AnimationControl when animationConfig.hideControl is true', t1 => {
     const props = {
       ...defaultProps,

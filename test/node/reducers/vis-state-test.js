@@ -4040,6 +4040,107 @@ test('#visStateReducer -> SET_LAYER_ANIMATION_TIME', t => {
   t.end();
 });
 
+test('#visStateReducer -> 关键契约：SET_LAYER_ANIMATION_TIME 数组 value 取第一个元素', t => {
+  const initialState = StateWTripGeojson.visState;
+
+  const newState = reducer(initialState, VisStateActions.setLayerAnimationTime([2000, 3000]));
+
+  t.equal(
+    newState.animationConfig.currentTime,
+    2000,
+    '当 value 是数组时，currentTime 应取第一个元素'
+  );
+
+  const newState2 = reducer(initialState, VisStateActions.setLayerAnimationTime(5000));
+  t.equal(
+    newState2.animationConfig.currentTime,
+    5000,
+    '当 value 是单个值时，currentTime 应直接使用该值'
+  );
+
+  t.end();
+});
+
+test('#visStateReducer -> 关键契约：updateAnimationDomain 合并可动画图层的 domain', t => {
+  const initialState = CloneDeep(StateWTripGeojson.visState);
+
+  t.ok(
+    Array.isArray(initialState.animationConfig.domain),
+    '初始状态 animationConfig.domain 应为数组'
+  );
+  t.deepEqual(
+    initialState.animationConfig.domain,
+    timeStampDomain,
+    '初始状态 domain 应与 timeStampDomain 匹配'
+  );
+  t.equal(
+    initialState.animationConfig.currentTime,
+    timeStampDomain[0],
+    '初始状态 currentTime 应设为 domain[0]'
+  );
+
+  const layerWithNoAnimation = CloneDeep(initialState.layers[0]);
+  layerWithNoAnimation.config.animation.enabled = false;
+
+  const stateWithDisabledAnimation = reducer(
+    initialState,
+    VisStateActions.layerConfigChange(layerWithNoAnimation, {animation: {enabled: false}})
+  );
+
+  t.equal(
+    stateWithDisabledAnimation.animationConfig.domain,
+    null,
+    '当没有可动画图层时，domain 应设为 null'
+  );
+  t.equal(
+    stateWithDisabledAnimation.animationConfig.isAnimating,
+    false,
+    '当没有可动画图层时，isAnimating 应设为 false'
+  );
+
+  const layerNotVisible = CloneDeep(initialState.layers[0]);
+  layerNotVisible.config.isVisible = false;
+
+  const stateWithHiddenLayer = reducer(
+    initialState,
+    VisStateActions.layerConfigChange(layerNotVisible, {isVisible: false})
+  );
+
+  t.equal(
+    stateWithHiddenLayer.animationConfig.domain,
+    null,
+    '当图层不可见时，domain 应设为 null'
+  );
+
+  t.end();
+});
+
+test('#visStateReducer -> 关键契约：getAnimatableVisibleLayers 过滤可动画且可见的图层', t => {
+  const initialState = StateWTripGeojson.visState;
+
+  const animatableLayers = getAnimatableVisibleLayers(initialState.layers);
+  t.equal(animatableLayers.length, 1, '应返回 1 个可动画且可见的图层');
+  t.equal(animatableLayers[0].config.animation.enabled, true, 'animation.enabled 应为 true');
+  t.ok(Array.isArray(animatableLayers[0].config.animation.domain), 'animation.domain 应为数组');
+  t.equal(animatableLayers[0].config.isVisible, true, 'isVisible 应为 true');
+
+  const disabledLayer = CloneDeep(initialState.layers[0]);
+  disabledLayer.config.animation.enabled = false;
+
+  const hiddenLayer = CloneDeep(initialState.layers[0]);
+  hiddenLayer.config.isVisible = false;
+
+  const noDomainLayer = CloneDeep(initialState.layers[0]);
+  noDomainLayer.config.animation.domain = null;
+
+  const layers = [disabledLayer, hiddenLayer, noDomainLayer];
+  const noAnimatable = getAnimatableVisibleLayers(layers);
+
+  t.equal(noAnimatable.length, 0, '当没有符合条件的图层时返回空数组');
+
+  t.end();
+});
+
 test('#visStateReducer -> UPDATE_LAYER_ANIMATION_SPEED', t => {
   const initialState = StateWTripGeojson.visState;
   const newState = reducer(initialState, VisStateActions.updateLayerAnimationSpeed(1.23));

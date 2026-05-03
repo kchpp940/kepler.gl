@@ -21,7 +21,8 @@ import {
   mergeTimeDomains,
   isLayerAnimatable,
   getAnimatableVisibleLayers,
-  createDataContainer
+  createDataContainer,
+  isValidTimeDomain
 } from '@kepler.gl/utils';
 
 import {FILTER_TYPES} from '@kepler.gl/constants';
@@ -804,5 +805,19 @@ test('filterUtils -> getAnimatableVisibleLayers', t => {
   const resultNoMatch = getAnimatableVisibleLayers([layers[1], layers[2], layers[3]]);
   t.deepEqual(resultNoMatch, [], 'Should return empty array when no layers match');
 
+  t.end();
+});
+
+test('filterUtils -> 关键契约：isValidTimeDomain 时间域有效性检查', t => {
+  t.equal(isValidTimeDomain([0, 100]), true, 'Should return true for valid numeric domain');
+  t.equal(isValidTimeDomain([1564174363000, 1564184336370]), true, 'Should return true for valid timestamp domain');
+  t.equal(isValidTimeDomain(null), false, 'Should return false for null');
+  t.equal(isValidTimeDomain(undefined), false, 'Should return false for undefined');
+  t.equal(isValidTimeDomain([null, 100]), false, 'Should return false when first element is null');
+  t.equal(isValidTimeDomain([0, NaN]), false, 'Should return false when second element is NaN');
+  t.equal(isValidTimeDomain([Infinity, 100]), false, 'Should return false when first element is Infinity');
+  t.equal(isValidTimeDomain([0, -Infinity]), false, 'Should return false when second element is -Infinity');
+  t.equal(isValidTimeDomain([]), false, 'Should return false for empty array');
+  t.equal(isValidTimeDomain([1]), false, 'Should return false for single element array');
   t.end();
 });
