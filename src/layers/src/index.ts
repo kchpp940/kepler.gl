@@ -34,7 +34,13 @@ export {
   coordHasLength4,
   isTripGeoJsonField,
   parseTripGeoJsonTimestamp,
+  parseTripTimestampsWithFormat,
+  analyzeTripTimestampFormat,
   getAnimationDomainFromTimestamps
+} from './trip-layer/trip-utils';
+export type {
+  TripTimestampResult,
+  TripTimestampAnalysis
 } from './trip-layer/trip-utils';
 import {default as S2GeometryLayer} from './s2-geometry-layer/s2-geometry-layer';
 export {defaultElevation as s2DefaultElevation} from './s2-geometry-layer/s2-geometry-layer';

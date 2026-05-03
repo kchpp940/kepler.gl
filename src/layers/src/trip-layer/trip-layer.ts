@@ -19,7 +19,11 @@ import {
   applyFiltersToTableColumns
 } from '../geojson-layer/geojson-utils';
 
-import {isTripGeoJsonField, parseTripGeoJsonTimestamp} from './trip-utils';
+import {
+  isTripGeoJsonField,
+  parseTripGeoJsonTimestamp,
+  parseTripTimestampsWithFormat
+} from './trip-utils';
 import TripInfoModalFactory from './trip-info-modal';
 import {bisectRight} from 'd3-array';
 import {
@@ -408,12 +412,11 @@ export default class TripLayer extends Layer {
   }
 
   updateLayerMeta(dataset: KeplerTable) {
-    const {dataContainer} = dataset;
+    const {dataContainer, fields} = dataset;
     let getFeature;
     if (this.config.columnMode === COLUMN_MODE_GEOJSON) {
       getFeature = this.getPositionAccessor(dataContainer);
       if (getFeature === this.meta.getFeature) {
-        // TODO: revisit this after gpu filtering
         return;
       }
       this.dataToFeature = getGeojsonDataMaps(dataContainer, getFeature);
@@ -422,15 +425,29 @@ export default class TripLayer extends Layer {
       this.dataToFeature = groupColumnsAsGeoJson(dataContainer, this.config.columns, 'timestamp');
     }
 
-    const {dataToTimeStamp, animationDomain} = parseTripGeoJsonTimestamp(this.dataToFeature);
+    let timestampResult;
+    if (this.config.columnMode === COLUMN_MODE_TABLE) {
+      const timestampFieldIdx = this.config.columns.timestamp?.fieldIdx;
+      const timestampField =
+        timestampFieldIdx != null && timestampFieldIdx >= 0 ? fields[timestampFieldIdx] : null;
+      const timestampFormat = timestampField?.format;
+
+      if (timestampFormat) {
+        timestampResult = parseTripTimestampsWithFormat(this.dataToFeature, timestampFormat);
+      } else {
+        timestampResult = parseTripGeoJsonTimestamp(this.dataToFeature);
+      }
+    } else {
+      timestampResult = parseTripGeoJsonTimestamp(this.dataToFeature);
+    }
+
+    const {dataToTimeStamp, animationDomain} = timestampResult;
 
     this.dataToTimeStamp = dataToTimeStamp;
     this.updateAnimationDomain(animationDomain);
 
-    // get bounds from features
     const bounds = getGeojsonBounds(this.dataToFeature);
 
-    // keep a record of what type of geometry the collection has
     const featureTypes = getGeojsonFeatureTypes(this.dataToFeature);
 
     this.updateMeta({bounds, featureTypes, getFeature});

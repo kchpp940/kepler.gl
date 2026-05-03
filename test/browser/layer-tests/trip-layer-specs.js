@@ -8,6 +8,8 @@ import cloneDeep from 'lodash/cloneDeep';
 import {
   tripDefaultLineWidth as defaultLineWidth,
   parseTripGeoJsonTimestamp,
+  analyzeTripTimestampFormat,
+  parseTripTimestampsWithFormat,
   KeplerGlLayers
 } from '@kepler.gl/layers';
 
@@ -422,6 +424,69 @@ test('#TripLayer -> parseTripGeoJsonTimestamp', t => {
 
   const result = parseTripGeoJsonTimestamp(dataToFeature1);
 
-  t.deepEqual(result.animationDomain, [1565577261, 1565578836], 'should filter out illugal value');
+  t.deepEqual(result.animationDomain, [1565577261, 1565578836], 'should filter out illegal value');
+  t.end();
+});
+
+test('#TripLayer -> analyzeTripTimestampFormat', t => {
+  const result1 = analyzeTripTimestampFormat(dataToFeature);
+  t.equal(result1.isValid, true, 'should return isValid: true for valid trip data');
+  t.ok(result1.format, 'should return a format string');
+
+  const emptyFeatures = [];
+  const result2 = analyzeTripTimestampFormat(emptyFeatures);
+  t.equal(result2.isValid, false, 'should return isValid: false for empty data');
+
+  const invalidFeatures = [
+    {type: 'Feature', geometry: {type: 'Point', coordinates: [1, 2]}}
+  ];
+  const result3 = analyzeTripTimestampFormat(invalidFeatures);
+  t.equal(result3.isValid, false, 'should return isValid: false for non-LineString features');
+
+  const lineStringNoTimestamp = [
+    {type: 'Feature', geometry: {type: 'LineString', coordinates: [[1, 2], [3, 4]]}}
+  ];
+  const result4 = analyzeTripTimestampFormat(lineStringNoTimestamp);
+  t.equal(result4.isValid, false, 'should return isValid: false for LineString without 4th element');
+
+  t.end();
+});
+
+test('#TripLayer -> parseTripTimestampsWithFormat', t => {
+  const validFormat = 'x';
+
+  const result1 = parseTripTimestampsWithFormat(dataToFeature, validFormat);
+  t.ok(result1.dataToTimeStamp.length > 0, 'should return dataToTimeStamp');
+  t.deepEqual(result1.animationDomain, [1565577261000, 1565578836000], 'should return correct animationDomain in milliseconds');
+
+  const result2 = parseTripTimestampsWithFormat(dataToFeature, null);
+  t.deepEqual(result2.dataToTimeStamp, [], 'should return empty dataToTimeStamp for null format');
+  t.equal(result2.animationDomain, null, 'should return null animationDomain for null format');
+
+  const result3 = parseTripTimestampsWithFormat(dataToFeature, '');
+  t.deepEqual(result3.dataToTimeStamp, [], 'should return empty dataToTimeStamp for empty format');
+
+  const result4 = parseTripTimestampsWithFormat([], validFormat);
+  t.deepEqual(result4.dataToTimeStamp, [], 'should return empty dataToTimeStamp for empty features');
+
+  t.end();
+});
+
+test('#TripLayer -> parseTripGeoJsonTimestamp equivalence', t => {
+  const result1 = parseTripGeoJsonTimestamp(dataToFeature);
+  const format = analyzeTripTimestampFormat(dataToFeature).format;
+  const result2 = parseTripTimestampsWithFormat(dataToFeature, format);
+
+  t.deepEqual(
+    result1.animationDomain,
+    result2.animationDomain,
+    'parseTripGeoJsonTimestamp should be equivalent to analyzeTripTimestampFormat + parseTripTimestampsWithFormat'
+  );
+  t.deepEqual(
+    result1.dataToTimeStamp,
+    result2.dataToTimeStamp,
+    'dataToTimeStamp should match between the two approaches'
+  );
+
   t.end();
 });

@@ -18,6 +18,9 @@ import {
   getTimestampFieldDomain,
   scaleSourceDomainToDestination,
   mergeFilterWithTimeline,
+  mergeTimeDomains,
+  isLayerAnimatable,
+  getAnimatableVisibleLayers,
   createDataContainer
 } from '@kepler.gl/utils';
 
@@ -659,6 +662,147 @@ test('filterUtils -> mergeFilterWithTimeline', t => {
     newAnimationConfig.domain,
     'New filter and animationConfig should have the same domain'
   );
+
+  t.end();
+});
+
+test('filterUtils -> mergeTimeDomains', t => {
+  const domain1 = [1000, 2000];
+  const domain2 = [1500, 3000];
+  const domain3 = [500, 1800];
+
+  const result1 = mergeTimeDomains([domain1, domain2]);
+  t.deepEqual(result1, [1000, 3000], 'Should merge [1000,2000] and [1500,3000] to [1000,3000]');
+
+  const result2 = mergeTimeDomains([domain1, domain2, domain3]);
+  t.deepEqual(result2, [500, 3000], 'Should merge three domains correctly');
+
+  const result3 = mergeTimeDomains([domain1, null]);
+  t.deepEqual(result3, [1000, 2000], 'Should ignore null domains');
+
+  const result4 = mergeTimeDomains([null, null, domain2]);
+  t.deepEqual(result4, [1500, 3000], 'Should work with leading null domains');
+
+  const result5 = mergeTimeDomains([]);
+  t.deepEqual(result5, [Infinity, -Infinity], 'Empty array should return [Infinity, -Infinity]');
+
+  const result6 = mergeTimeDomains([[Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]]);
+  t.deepEqual(
+    result6,
+    [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+    'Should handle extreme values'
+  );
+
+  t.end();
+});
+
+test('filterUtils -> isLayerAnimatable', t => {
+  const animatableLayer1 = {
+    config: {
+      animation: {
+        enabled: true,
+        domain: [1000, 2000]
+      }
+    }
+  };
+  t.equal(isLayerAnimatable(animatableLayer1), true, 'Layer with enabled=true and domain array should be animatable');
+
+  const nonAnimatableLayer1 = {
+    config: {
+      animation: {
+        enabled: false,
+        domain: [1000, 2000]
+      }
+    }
+  };
+  t.equal(isLayerAnimatable(nonAnimatableLayer1), false, 'Layer with enabled=false should not be animatable');
+
+  const nonAnimatableLayer2 = {
+    config: {
+      animation: {
+        enabled: true,
+        domain: null
+      }
+    }
+  };
+  t.equal(isLayerAnimatable(nonAnimatableLayer2), false, 'Layer with domain=null should not be animatable');
+
+  const nonAnimatableLayer3 = {
+    config: {}
+  };
+  t.equal(isLayerAnimatable(nonAnimatableLayer3), false, 'Layer without animation config should not be animatable');
+
+  const nonAnimatableLayer4 = {
+    config: {
+      animation: {
+        enabled: true
+      }
+    }
+  };
+  t.equal(isLayerAnimatable(nonAnimatableLayer4), false, 'Layer without domain should not be animatable');
+
+  t.end();
+});
+
+test('filterUtils -> getAnimatableVisibleLayers', t => {
+  const layers = [
+    {
+      id: 'layer1',
+      config: {
+        isVisible: true,
+        animation: {
+          enabled: true,
+          domain: [1000, 2000]
+        }
+      }
+    },
+    {
+      id: 'layer2',
+      config: {
+        isVisible: false,
+        animation: {
+          enabled: true,
+          domain: [1000, 2000]
+        }
+      }
+    },
+    {
+      id: 'layer3',
+      config: {
+        isVisible: true,
+        animation: {
+          enabled: false,
+          domain: [1000, 2000]
+        }
+      }
+    },
+    {
+      id: 'layer4',
+      config: {
+        isVisible: true,
+        animation: {
+          enabled: true,
+          domain: null
+        }
+      }
+    },
+    {
+      id: 'layer5',
+      config: {
+        isVisible: true
+      }
+    }
+  ];
+
+  const result = getAnimatableVisibleLayers(layers);
+  t.equal(result.length, 1, 'Should return only 1 animatable and visible layer');
+  t.equal(result[0].id, 'layer1', 'Should return layer1 which is both animatable and visible');
+
+  const resultEmpty = getAnimatableVisibleLayers([]);
+  t.deepEqual(resultEmpty, [], 'Should return empty array for empty input');
+
+  const resultNoMatch = getAnimatableVisibleLayers([layers[1], layers[2], layers[3]]);
+  t.deepEqual(resultNoMatch, [], 'Should return empty array when no layers match');
 
   t.end();
 });
