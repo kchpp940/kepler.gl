@@ -513,35 +513,3 @@ export type AggregatedBin = {
   value: number;
   counts: number;
 };
-
-export type AnomalyType = 'invalid_coordinate' | 'time_out_of_order' | 'broken_trajectory' | 'dense_cluster' | 'missing_field_mapping';
-
-export type TrajectoryAnomaly = {
-  type: AnomalyType;
-  message: string;
-  featureIndex?: number;
-  pointIndex?: number;
-  count?: number;
-};
-
-export type AnomalyPreviewResult = {
-  hasAnomalies: boolean;
-  anomalies: TrajectoryAnomaly[];
-  stats: {
-    invalidCoordinates: number;
-    timeOutOfOrder: number;
-    brokenTrajectories: number;
-    denseClusters: number;
-    missingFields: number;
-  };
-};
-
-export type AnomalyPreviewConfig = {
-  enabled: boolean;
-  confirmed: boolean;
-};
-
-export type TripLayerAnomalyMeta = {
-  anomalyPreview?: AnomalyPreviewResult;
-  anomalyConfig?: AnomalyPreviewConfig;
-};

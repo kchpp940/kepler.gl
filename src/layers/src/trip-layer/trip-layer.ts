@@ -20,10 +20,6 @@ import {
 } from '../geojson-layer/geojson-utils';
 
 import {isTripGeoJsonField, parseTripGeoJsonTimestamp} from './trip-utils';
-import {
-  detectAnomalies,
-  getDefaultAnomalyConfig
-} from './anomaly-detector';
 import TripInfoModalFactory from './trip-info-modal';
 import {bisectRight} from 'd3-array';
 import {
@@ -32,10 +28,7 @@ import {
   VisConfigColorRange,
   VisConfigNumber,
   VisConfigRange,
-  LayerColumn,
-  AnomalyPreviewResult,
-  AnomalyPreviewConfig,
-  TripLayerAnomalyMeta
+  LayerColumn
 } from '@kepler.gl/types';
 import {default as KeplerTable, Datasets} from '@kepler.gl/table';
 import {DataContainerInterface} from '@kepler.gl/utils';
@@ -64,17 +57,12 @@ export type TripLayerVisConfig = {
 
 export type TripLayerConfig = Merge<
   LayerBaseConfig,
-  {
-    columns: TripLayerColumnsConfig;
-    visConfig: TripLayerVisConfig;
-    anomalyConfig?: AnomalyPreviewConfig;
-  }
+  {columns: TripLayerColumnsConfig; visConfig: TripLayerVisConfig}
 >;
 
 export type TripLayerMeta = {
   getFeature: any;
-  anomalyPreview?: AnomalyPreviewResult;
-} & TripLayerAnomalyMeta;
+};
 
 const zoomFactorValue = 8;
 
@@ -339,8 +327,7 @@ export default class TripLayer extends Layer {
       animation: {
         enabled: true,
         domain: null
-      },
-      anomalyConfig: getDefaultAnomalyConfig()
+      }
     };
   }
 
@@ -446,34 +433,7 @@ export default class TripLayer extends Layer {
     // keep a record of what type of geometry the collection has
     const featureTypes = getGeojsonFeatureTypes(this.dataToFeature);
 
-    let anomalyPreview: AnomalyPreviewResult | undefined;
-    const anomalyConfig = this.config.anomalyConfig;
-    if (anomalyConfig?.enabled) {
-      const validFeatures = this.dataToFeature.filter(
-        (f: any) => f && f.geometry?.type === 'LineString'
-      );
-
-      const isTableMode = this.config.columnMode === COLUMN_MODE_TABLE;
-      const requiredFields = isTableMode ? ['id', 'lat', 'lng', 'timestamp'] : ['geojson'];
-
-      anomalyPreview = detectAnomalies(
-        validFeatures,
-        this.dataToTimeStamp,
-        {
-          checkDenseClusters: true,
-          checkMissingFields: isTableMode,
-          columns: this.config.columns,
-          requiredFields
-        }
-      );
-    }
-
-    const metaUpdate: any = {bounds, featureTypes, getFeature};
-    if (anomalyPreview) {
-      metaUpdate.anomalyPreview = anomalyPreview;
-    }
-
-    this.updateMeta(metaUpdate);
+    this.updateMeta({bounds, featureTypes, getFeature});
   }
 
   setInitialLayerConfig(dataset) {

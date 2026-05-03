@@ -27,4 +27,3 @@ import './composer-helpers-test';
 import './dom-to-image';
 import './effect-utils-test';
 import './duckdb-utils-test';
-import './anomaly-detector-test';
