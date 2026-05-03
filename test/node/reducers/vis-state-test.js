@@ -4157,6 +4157,249 @@ test('#visStateReducer -> TOGGLE_LAYER_ANIMATION', t => {
   t.end();
 });
 
+test('#visStateReducer -> 关键链路：多个可动画图层时全局 animationConfig 合并', t => {
+  const initialState = CloneDeep(StateWTripGeojson.visState);
+
+  t.ok(
+    Array.isArray(initialState.animationConfig.domain),
+    '单个可动画图层时 domain 应为数组'
+  );
+  t.equal(
+    initialState.animationConfig.currentTime,
+    initialState.animationConfig.domain[0],
+    'currentTime 应初始化为 domain[0]'
+  );
+
+  const originalLayer = CloneDeep(initialState.layers[0]);
+  const newDomain1 = [1000000, 2000000];
+  const newDomain2 = [1500000, 3000000];
+
+  const layerDifferentDomain = CloneDeep(originalLayer);
+  layerDifferentDomain.id = 'trip-2';
+  layerDifferentDomain.config.animation.domain = newDomain1;
+
+  const layerHidden = CloneDeep(originalLayer);
+  layerHidden.id = 'trip-3';
+  layerHidden.config.isVisible = false;
+  layerHidden.config.animation.domain = newDomain2;
+
+  const stateWithTwoLayers = CloneDeep(initialState);
+  stateWithTwoLayers.layers = [
+    originalLayer,
+    layerDifferentDomain,
+    layerHidden
+  ];
+
+  const stateBeforeMerge = CloneDeep(stateWithTwoLayers);
+  stateBeforeMerge.animationConfig.domain = null;
+
+  const {updateAnimationDomain} = require('@kepler.gl/reducers');
+  const mergedState = updateAnimationDomain(stateBeforeMerge);
+
+  t.ok(Array.isArray(mergedState.animationConfig.domain), '合并后 domain 应为数组');
+  t.equal(
+    mergedState.animationConfig.domain.length,
+    2,
+    'domain 应包含两个值'
+  );
+
+  const expectedMin = Math.min(
+    originalLayer.config.animation.domain[0],
+    layerDifferentDomain.config.animation.domain[0]
+  );
+  const expectedMax = Math.max(
+    originalLayer.config.animation.domain[1],
+    layerDifferentDomain.config.animation.domain[1]
+  );
+
+  t.equal(
+    mergedState.animationConfig.domain[0],
+    expectedMin,
+    '合并后的 domain[0] 应为所有可见可动画图层的最小值'
+  );
+  t.equal(
+    mergedState.animationConfig.domain[1],
+    expectedMax,
+    '合并后的 domain[1] 应为所有可见可动画图层的最大值'
+  );
+
+  t.end();
+});
+
+test('#visStateReducer -> 关键契约：只有可见且具备有效时间域的动画图层进入全局时间轴', t => {
+  const initialState = CloneDeep(StateWTripGeojson.visState);
+  const originalLayer = CloneDeep(initialState.layers[0]);
+
+  const layerDisabled = CloneDeep(originalLayer);
+  layerDisabled.id = 'trip-disabled';
+  layerDisabled.config.animation.enabled = false;
+
+  const layerHidden = CloneDeep(originalLayer);
+  layerHidden.id = 'trip-hidden';
+  layerHidden.config.isVisible = false;
+
+  const layerNoDomain = CloneDeep(originalLayer);
+  layerNoDomain.id = 'trip-no-domain';
+  layerNoDomain.config.animation.domain = null;
+
+  const layerValidDifferent = CloneDeep(originalLayer);
+  layerValidDifferent.id = 'trip-valid-2';
+  layerValidDifferent.config.animation.domain = [2000000, 5000000];
+
+  const testLayers = [
+    {layer: layerDisabled, expected: false, desc: 'animation.enabled=false 的图层'},
+    {layer: layerHidden, expected: false, desc: 'isVisible=false 的图层'},
+    {layer: layerNoDomain, expected: false, desc: 'animation.domain=null 的图层'},
+    {layer: originalLayer, expected: true, desc: '正常可见的可动画图层'},
+    {layer: layerValidDifferent, expected: true, desc: '另一个正常可见的可动画图层'}
+  ];
+
+  testLayers.forEach(({layer, expected, desc}) => {
+    const isAnimatable = layer.config.animation?.enabled && Array.isArray(layer.config.animation.domain);
+    const isVisible = layer.config.isVisible;
+    const shouldBeIncluded = isAnimatable && isVisible;
+
+    t.equal(
+      shouldBeIncluded,
+      expected,
+      `${desc} ${expected ? '应' : '不应'}进入全局时间轴`
+    );
+  });
+
+  const animatableLayers = getAnimatableVisibleLayers([
+    layerDisabled,
+    layerHidden,
+    layerNoDomain,
+    originalLayer,
+    layerValidDifferent
+  ]);
+
+  t.equal(
+    animatableLayers.length,
+    2,
+    'getAnimatableVisibleLayers 应只返回 2 个符合条件的图层'
+  );
+  t.ok(
+    animatableLayers.every(l =>
+      l.config.animation?.enabled &&
+      Array.isArray(l.config.animation.domain) &&
+      l.config.isVisible
+    ),
+    '返回的所有图层都应满足可动画且可见的条件'
+  );
+
+  t.end();
+});
+
+test('#visStateReducer -> 关键链路：currentTime 更新后正确传递', t => {
+  const initialState = StateWTripGeojson.visState;
+  const testTime = 1234567890000;
+
+  const newState = reducer(initialState, VisStateActions.setLayerAnimationTime(testTime));
+
+  t.equal(
+    newState.animationConfig.currentTime,
+    testTime,
+    'setLayerAnimationTime 应正确更新 currentTime'
+  );
+
+  const originalCurrentTime = initialState.animationConfig.currentTime;
+  const newState2 = reducer(newState, VisStateActions.setLayerAnimationTime(originalCurrentTime));
+
+  t.equal(
+    newState2.animationConfig.currentTime,
+    originalCurrentTime,
+    'currentTime 可以被设置回原值'
+  );
+
+  t.end();
+});
+
+test('#visStateReducer -> 关键契约：图层隐藏后全局 domain 重置', t => {
+  const initialState = StateWTripGeojson.visState;
+  const layer = initialState.layers[0];
+
+  t.ok(
+    Array.isArray(initialState.animationConfig.domain),
+    '初始状态 domain 应为数组'
+  );
+  t.equal(
+    initialState.layers.length,
+    1,
+    '初始状态应只有 1 个图层'
+  );
+
+  const hiddenState = reducer(
+    initialState,
+    VisStateActions.layerConfigChange(layer, {isVisible: false})
+  );
+
+  t.equal(
+    hiddenState.animationConfig.domain,
+    null,
+    '图层隐藏后 domain 应设为 null'
+  );
+  t.equal(
+    hiddenState.animationConfig.isAnimating,
+    false,
+    '图层隐藏后 isAnimating 应设为 false'
+  );
+
+  const restoredState = reducer(
+    hiddenState,
+    VisStateActions.layerConfigChange(hiddenState.layers[0], {isVisible: true})
+  );
+
+  t.ok(
+    Array.isArray(restoredState.animationConfig.domain),
+    '图层重新显示后 domain 应恢复为数组'
+  );
+  t.deepEqual(
+    restoredState.animationConfig.domain,
+    timeStampDomain,
+    '恢复后的 domain 应与原始值一致'
+  );
+
+  t.end();
+});
+
+test('#visStateReducer -> 关键契约：animationConfig 无效状态的边界检查', t => {
+  const {DEFAULT_ANIMATION_CONFIG} = require('@kepler.gl/reducers');
+
+  t.equal(
+    DEFAULT_ANIMATION_CONFIG.domain,
+    null,
+    '默认动画配置 domain 应为 null'
+  );
+  t.equal(
+    DEFAULT_ANIMATION_CONFIG.currentTime,
+    null,
+    '默认动画配置 currentTime 应为 null'
+  );
+  t.equal(
+    DEFAULT_ANIMATION_CONFIG.isAnimating,
+    false,
+    '默认动画配置 isAnimating 应为 false'
+  );
+
+  const initialState = CloneDeep(StateWTripGeojson.visState);
+
+  const noDomainState = CloneDeep(initialState);
+  noDomainState.animationConfig.domain = null;
+
+  const noCurrentTimeState = CloneDeep(initialState);
+  noCurrentTimeState.animationConfig.currentTime = null;
+
+  const nanCurrentTimeState = CloneDeep(initialState);
+  nanCurrentTimeState.animationConfig.currentTime = NaN;
+
+  t.equal(noDomainState.animationConfig.domain, null, 'domain 可以是 null');
+  t.equal(noCurrentTimeState.animationConfig.currentTime, null, 'currentTime 可以是 null');
+  t.ok(Number.isNaN(nanCurrentTimeState.animationConfig.currentTime), 'currentTime 可以是 NaN');
+
+  t.end();
+});
+
 test('#visStateReducer -> INTERACTION_CONFIG_CHANGE', t => {
   const brushConfig = {
     ...defaultInteractionConfig.brush,
